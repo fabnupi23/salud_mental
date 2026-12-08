@@ -3,7 +3,8 @@ from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.contrib.auth.models import User
 from django.contrib.auth import login, logout, authenticate
 from django.db import IntegrityError
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
+from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from .forms import CrearCitas
@@ -124,6 +125,10 @@ def cita_detail(request, cita_id):
         else:
             return HttpResponse("Método no permitido", status=405)
 
+    except Http404:
+        # La cita no existe o pertenece a otro usuario: responder 404, no 500
+        raise
+
     except Appointment.DoesNotExist:
         # Manejar el caso en que la cita no se encuentra en la base de datos
         return HttpResponse("La cita solicitada no existe.", status=404)
@@ -133,21 +138,19 @@ def cita_detail(request, cita_id):
         return HttpResponse(f"Ha ocurrido un error inesperado: {e}", status=500)
 
 @login_required
+@require_POST
 def complete_task(request, cita_id):
     task = get_object_or_404(Appointment, pk=cita_id, user=request.user)
-
-    if request.method == 'POST':
-        task.datecompleted = timezone.now()
-        task.save()
-        return redirect('citas')
+    task.datecompleted = timezone.now()
+    task.save()
+    return redirect('citas')
 
 @login_required
+@require_POST
 def delete_task(request, cita_id):
     task = get_object_or_404(Appointment, pk=cita_id, user=request.user)
-
-    if request.method == 'POST':
-        task.delete()
-        return redirect('citas')
+    task.delete()
+    return redirect('citas')
 
             
 @login_required
